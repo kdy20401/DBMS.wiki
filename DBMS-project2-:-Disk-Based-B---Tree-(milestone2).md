@@ -172,7 +172,7 @@ leaf_page에 자리가 있다면 `insert_into_leaf()` 함수를, 자리가 없�
 entry를 넣을 index(insertion_point)를 먼저 구하고 기존의 entry들을 shifting해준 후 삽입을 진행합니다. 삽입이 끝나면 `file_write_page()` 함수를 통해 변경사항을 disk에 반영하고 `db_insert()` 함수가 종료됩니다.
 
 * #### `void insert_into_internal_after_splitting(internal_page_t * old, pagenum_t old_page_num, int left_index, int key, pagenum_t right_page_num)`
-`insert_into_leaf_after_splitting()` 함수와 사뭇 비슷합니다. 이 함수는 internal page에 entry를 넣을 자리가 없을 때 실행되는 함수로써, 새로운 entry를 포함할 수 있게 internal page가 가질 수 있는 최대 entry 개수 + 1의 크기의 임시배열을 만들어 줍니다. 그 이후에 절반을 split하여 기존 internal page(old page)와 새로운 internal page(new page)에 나눠줍니다. 이때도 new page는 `file_alloc_page()` 함수를 통해 할당됩니다. 이후에 routing을 하기위한 정보인 두 internal page의 중간 key값(k'')과 new page의 페이지 번호를 parent page(internal)에 삽입해야 합니다. 따라서 또 다시 `insert_into_parent()` 함수가 실행됩니다.
+`insert_into_leaf_after_splitting()` 함수와 사뭇 비슷합니다. 이 함수는 internal page에 entry를 넣을 자리가 없을 때 실행되는 함수로써, 새로운 entry를 포함할 수 있게 internal page가 가질 수 있는 최대 entry 개수 + 1의 크기의 임시배열을 만들어 줍니다. 그 이후에 절반을 split하여 기존 internal page(old page)와 새로운 internal page(new page)에 나눠줍니다. 이때도 new page는 `file_alloc_page()` 함수를 통해 할당됩니다. 이후에 routing을 하기위한 정보인 두 internal page의 중간 key값(k'')과 new page의 페이지 번호를 parent page(internal)에 삽입해야 합니다. 따라서 또 다시 `insert_into_parent()` 함수가 실행됩니다.   
 `insert_into_leaf_after_splitting()` 함수와는 다르게, 몇가지 필요한 조치사항들이 있습니다. 먼저, 중간값(k'')을 new page에 남겨놓지 않습니다. internal page의 경우 entry는 routing 역할만 하면 되므로 모든 record를 남겨놓아야 하는 leaf page의 경우와는 다릅니다. 그리고 internal page는 가장 왼쪽 자식 page를 가리키는 독립적인 필드(leftmostdown_page_num)가 있습니다. old page가 split 되었으므로 old page의 split 인덱스에 있는 자식 페이지를 new page의 가장 왼쪽 자식이 되게 하기 위한 작업이 필요합니다. 아래는 이러한 작업을 해주는 코드 부분입니다.
 
 ```c
@@ -292,7 +292,8 @@ root page에서 삭제가 이루어졌을 때 호출되는 함수입니다. 또�
 
 2.  internal page인 경우
 
-    leaf page 경우에는 delayed merge를 수행할지 결정하기 위해 key의 개수가 0인지 확인해야합니다. 따라서 num_key 필드만 확인해주면 되지만 internal page는 key 말고도 가장 왼쪽 자식 페이지를 가리키는 leftmostdown_page_num 필드가 하나 더 존재합니다. 해당 필드가 0이 아니면 page의 가장 왼쪽 자식 page가 존재한다는 의미입니다. 다시 말해, num_key 값이 0임과 동시에 해당 필드도 0이어야 page의 key 개수가 0이라고 간주하고 `delayed_merge()`를 수행합니다. 따라서 internal page의 경우 delayed merge를 진행할 지 여부를 해당 필드의 값이 0인지 아닌지로 판단하게 됩니다. 이는 1-2-1의 과정이 있기에 가능한 것입니다. 이후엔 크게 두가지 경우로 나뉩니다.
+    leaf page 경우에는 delayed merge를 수행할지 결정하기 위해 key의 개수가 0인지 확인해야합니다. 따라서 num_key 필드만 확인해주면 되지만 internal page는 key 말고도 가장 왼쪽 자식 페이지를 가리키는 leftmostdown_page_num 필드가 하나 더 존재합니다. 해당 필드가 0이 아니면 page의 가장 왼쪽 자식 page가 존재한다는 의미입니다. 다시 말해, num_key 값이 0임과 동시에 해당 필드도 0이어야 page의 key 개수가 0이라고 간주하고 `delayed_merge()`를 수행합니다.   
+따라서 internal page의 경우 delayed merge를 진행할 지 여부를 해당 필드의 값이 0인지 아닌지로 판단하게 됩니다. 이는 1-2-1의 과정이 있기에 가능한 것입니다. 이후엔 크게 두가지 경우로 나뉩니다.
 
     2-1.  page가 비어있지 않은 경우, 종료되고 `db_delete()` 함수가 종료됩니다.
 
