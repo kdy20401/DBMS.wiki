@@ -1,6 +1,7 @@
 **Buffer Management**
 =========================
 buffer layer는 DBMS의 layer 중 index layer와 disk layer 사이에 위치한 layer입니다.
+
 두 layer만 존재하는 상황에선 page에 대한 연산들은 disk layer가 제공하는 API를 통해 이루어집니다.
 이는 매 연산마다 disk I/O를 유발시켜 DBMS의 성능을 저하시키는 원인이 됩니다.
 따라서 성능을 증가시키기 위해 memory buffer를 두 layer 사이에 둔 다음, page를 buffer에 올려두고 연산을 수행하게 됩니다.
@@ -91,14 +92,18 @@ page에 대한 연산은 속도 향상을 위해 disk layer가 아닌 buffer lay
 
 1.  #### `void buf_read_page(int table_id, pagenum_t page_num, page_t * dest)`
 
-    page를 읽어올 때 사용되는 함수입니다. page가 buffer에 존재하면 해당 page를 buffer로부터 가져오면 됩니다.   
-    만약 page가 buffer에 존재하지 않으면 **적절한 frame을 선택한 후**, disk에서 page를 읽어 해당 frame에 저장한 후 page를 가져옵니다.
-    이때 선택된 frame의 page 정보가 disk의 page 정보와 다르다면(is_dirty 값을 통해 확인), file manager API를 통해 해당 page를
-    disk에 써주는 작업이 선행되어야 합니다.
+    page를 읽어올 때 사용되는 함수입니다.
+
+    page가 buffer에 존재하면 해당 page를 buffer로부터 가져오면 됩니다.
+   
+    만약 page가 buffer에 존재하지 않으면 **적절한 frame을 선택한 후**, disk에서 page를 읽어 해당 frame에 저장한 후 page를 가져옵니다. 이때 선택된 frame의 page 정보가 disk의 page 정보와 다르다면(is_dirty 값을 통해 확인), file manager API를 통해 해당 page를 disk에 써주는 작업이 선행되어야 합니다.
 
 2.  #### `void buf_write_page(int table_id, pagenum_t page_num, page_t * src)`
 
-    page를 쓸 때 사용되는 함수입니다. page가 buffer에 존재하면 해당 page를 buffer에 써줍니다.   
+    page를 쓸 때 사용되는 함수입니다.
+    
+    page가 buffer에 존재하면 해당 page를 buffer에 써줍니다.   
+    
     만약 page가 buffer에 존재하지 않으면 **적절한 frame을 선택한 후**, 해당 frame에 page 정보를 써줍니다.
     이때 선택된 frame의 page 정보가 disk의 page 정보와 다르다면(is_dirty 값을 통해 확인), file manager API를 통해 해당 page를
     disk에 써주는 작업이 선행되어야 합니다.
@@ -116,7 +121,9 @@ int init_db(int buf_num)
 int shutdown_db(void)
 ```
 
-이 함수들은 buffer의 초기화와 삭제에 관한 함수입니다. `int init_db(int buf_num)` 함수는 buffer, LRU list, hash table을 생성 및 초기화 합니다. 그리고 `int shutdown_db(void)`는 buffer안의 dirty한 page들을 disk에 써준 이후에 buffer와 hash table을 제거하게 됩니다.
+이 함수들은 buffer의 초기화와 삭제에 관한 함수입니다.
+
+`int init_db(int buf_num)` 함수는 buffer, LRU list, hash table을 생성 및 초기화 합니다. 그리고 `int shutdown_db(void)`는 buffer안의 dirty한 page들을 disk에 써준 이후에 buffer와 hash table을 제거하게 됩니다.
 
 ```c
 pagenum_t buf_alloc_page(int table_id);
@@ -124,7 +131,9 @@ void buf_free_page(int table_id, pagenum_t pagenum);
 ```
 
 이 API들은 특정 table에 대해 수행된다는 것만 제외하면 project2의 file manager API인 `pagenum_t file_alloc_page()`와 `void file_free_page(pagenum_t pagenum)` 
- 함수와 동일한 작업을 수행합니다. 그럼에도 buffer layer에 추가한 이유는 index layer에서 직접적으로 disk layer의 API들을 호출하는 것을 막음으로써 layered architecture를 유지하기 위함입니다. 단지 이전에는 disk layer를 통해 page를 free나 allocate해 주던 것을 이젠 buffer layer를 거쳐서 해주는 것의 차이입니다.
+ 함수와 동일한 작업을 수행합니다.
+
+그럼에도 buffer layer에 추가한 이유는 index layer에서 직접적으로 disk layer의 API들을 호출하는 것을 막음으로써 layered architecture를 유지하기 위함입니다. 단지 이전에는 disk layer를 통해 page를 free나 allocate해 주던 것을 이젠 buffer layer를 거쳐서 해주는 것의 차이입니다.
 
 **Hash Table For Quick Search**
 ==============
