@@ -162,17 +162,22 @@ leaf_page에 자리가 있다면 `insert_into_leaf()` 함수를, 자리가 없�
 * #### `void insert_into_leaf_after_splitting(leaf_page_t * leaf, pagenum_t leaf_page_num, int64_t key, char * value)`
 이 함수는 leaf page에 record를 넣을 자리가 없을 때 실행되는 함수로써, 
 새로운 record를 포함할 수 있게 leaf page가 가질 수 있는 최대 record 개수 + 1의 크기만큼의 임시 배열을 만들어 줍니다. 그 이후에
-절반을 split하여 기존 leaf page와 새로운 leaf page를 만듭니다. 이때 새로운 leaf page의 할당은 `file_alloc_page()` 함수를 통해 이루어 집니다. 이후에 routing을 위한 정보인 두 leaf page의 중간 key값(k')과 새롭게 생성된 leaf page의 번호를 parent page(internal)에 삽입해야 합니다. 따라서 `insert_into_parent()` 함수가 실행됩니다.
+절반을 split하여 기존 leaf page와 새로운 leaf page를 만듭니다. 이때 새로운 leaf page의 할당은 `file_alloc_page()` 함수를 통해 이루어 집니다.
+
+이후에 routing을 위한 정보인 두 leaf page의 중간 key값(k')과 새롭게 생성된 leaf page의 번호를 parent page(internal)에 삽입해야 합니다. 따라서 `insert_into_parent()` 함수가 실행됩니다.
 
 * #### `void insert_into_parent(internal_page_t * left, pagenum_t left_page_num, int key, internal_page_t * right, pagenum_t right_page_num)`
-이 함수는 자식 page의 정보를 부모 page entry배열에 삽입할 때 사용되는 함수로서, 자식이 leaf page이면 부모는 internal page이고, 자식이 internal page이어도 부모는 internal page가 됩니다. 따라서, 두 경우 모두 부모는 internal page이므로 internal page 타입으로 page를 읽어오면 됩니다. 부모 page에 자리가 있다면 `insert_into_internal()` 함수를, 자리가 없다면 이번엔 internal page를 split 해야하므로 `insert_into_internal_after_splitting()` 함수가 실행되게 됩니다. 특수한 케이스가 있는데, 만약 자식 페이지가 root page라면 `insert_into_new_root()` 함수를 실행하여 새로운 root page를 만들어 주어야합니다. 
+이 함수는 자식 page의 정보를 부모 page entry배열에 삽입할 때 사용되는 함수로서, 자식이 leaf page이면 부모는 internal page이고, 자식이 internal page이어도 부모는 internal page가 됩니다. 따라서, 두 경우 모두 부모는 internal page이므로 internal page 타입으로 page를 읽어오면 됩니다.
+
+부모 page에 자리가 있다면 `insert_into_internal()` 함수를, 자리가 없다면 이번엔 internal page를 split 해야하므로 `insert_into_internal_after_splitting()` 함수가 실행되게 됩니다. 특수한 케이스가 있는데, 만약 자식 페이지가 root page라면 `insert_into_new_root()` 함수를 실행하여 새로운 root page를 만들어 주어야합니다. 
 
 * #### `void insert_into_internal(internal_page_t * left, pagenum_t left_index, int key, internal_page_t * right, pagenum_t right_page_num)`
 `insert_into_leaf()` 함수와 사뭇 비슷합니다. internal page에 자리가 있는 경우에 실행되는 함수로써,
 entry를 넣을 index(insertion_point)를 먼저 구하고 기존의 entry들을 shifting해준 후 삽입을 진행합니다. 삽입이 끝나면 `file_write_page()` 함수를 통해 변경사항을 disk에 반영하고 `db_insert()` 함수가 종료됩니다.
 
 * #### `void insert_into_internal_after_splitting(internal_page_t * old, pagenum_t old_page_num, int left_index, int key, pagenum_t right_page_num)`
-`insert_into_leaf_after_splitting()` 함수와 사뭇 비슷합니다. 이 함수는 internal page에 entry를 넣을 자리가 없을 때 실행되는 함수로써, 새로운 entry를 포함할 수 있게 internal page가 가질 수 있는 최대 entry 개수 + 1의 크기의 임시배열을 만들어 줍니다. 그 이후에 절반을 split하여 기존 internal page(old page)와 새로운 internal page(new page)에 나눠줍니다. 이때도 new page는 `file_alloc_page()` 함수를 통해 할당됩니다. 이후에 routing을 하기위한 정보인 두 internal page의 중간 key값(k'')과 new page의 페이지 번호를 parent page(internal)에 삽입해야 합니다. 따라서 또 다시 `insert_into_parent()` 함수가 실행됩니다.   
+`insert_into_leaf_after_splitting()` 함수와 사뭇 비슷합니다. 이 함수는 internal page에 entry를 넣을 자리가 없을 때 실행되는 함수로써, 새로운 entry를 포함할 수 있게 internal page가 가질 수 있는 최대 entry 개수 + 1의 크기의 임시배열을 만들어 줍니다. 그 이후에 절반을 split하여 기존 internal page(old page)와 새로운 internal page(new page)에 나눠줍니다. 이때도 new page는 `file_alloc_page()` 함수를 통해 할당됩니다.이후에 routing을 하기위한 정보인 두 internal page의 중간 key값(k'')과 new page의 페이지 번호를 parent page(internal)에 삽입해야 합니다. 따라서 또 다시 `insert_into_parent()` 함수가 실행됩니다.
+
 `insert_into_leaf_after_splitting()` 함수와는 다르게, 몇가지 필요한 조치사항들이 있습니다. 먼저, 중간값(k'')을 new page에 남겨놓지 않습니다. internal page의 경우 entry는 routing 역할만 하면 되므로 모든 record를 남겨놓아야 하는 leaf page의 경우와는 다릅니다. 그리고 internal page는 가장 왼쪽 자식 page를 가리키는 독립적인 필드(leftmostdown_page_num)가 있습니다. old page가 split 되었으므로 old page의 split 인덱스에 있는 자식 페이지를 new page의 가장 왼쪽 자식이 되게 하기 위한 작업이 필요합니다. 아래는 이러한 작업을 해주는 코드 부분입니다.
 
 ```c
@@ -247,11 +252,13 @@ internal 혹은 leaf page에서 key에 해당하는 entry나 record를 삭제 �
 
 * #### `pagenum_t remove_entry_from_page(pagenum_t n, int64_t key)`
 internal 혹은 leaf page에서 각각의 경우에 entry나 record를 삭제하고 tidiness를 위해 element들을 shifting 해준 후 삭제가 진행된 page의 번호를 반환합니다. internal page와 leaf page의 layout이 다르기 때문에 n에 해당하는 page의 타입을 확인 후 각 타입에 맞게 삭제와 정돈을 진행해 주어야 합니다.
+
 `remove_entry_from_page()`로 삭제가 진행된 page의 번호를 반환받은 후, 해당 번호의 page가 root page이면 `adjust_root_page()` 함수를 호출하고, 그렇지 않고 해당 번호의 page의 key의 개수가 0이면 `delayed_merge()` 함수를 호출하게 됩니다.
 
 * #### `void adjust_root_page(header_page_t * header, pagenum_t root_page_num)`
-root page에서 삭제가 이루어졌을 때 호출되는 함수입니다. 또한 root page는 internal page 일 수도, leaf page 일 수도 있다는 점을 유의해야합니다. 삭제 후, root page의 key의 개수가 0이 아니면 root page는 여전히 유효하며 추가적으로 할 작업이 없습니다. 따라서 그대로 종료되어 `db_delete()` 함수도 종료되게 됩니다. 반면 root page의 key의 개수가 0일 경우, root page는 empty page이므로 root page를 `file_free_page()`를 통해 free page로 반환하고 header page의 정보도 수정해 주어야 합니다. 여기서 특별한 경우가 있는데, root page의 key의 개수가 0이더라도 root page가 internal page이고 left most down page가 남아있으면 해당 page가 새로운 root page가 됩니다.
-이렇게 `adjust_root_page()` 함수가 진행되고 종료가 됩니다.
+root page에서 삭제가 이루어졌을 때 호출되는 함수입니다. 또한 root page는 internal page 일 수도, leaf page 일 수도 있다는 점을 유의해야합니다. 삭제 후, root page의 key의 개수가 0이 아니면 root page는 여전히 유효하며 추가적으로 할 작업이 없습니다. 따라서 그대로 종료되어 `db_delete()` 함수도 종료되게 됩니다. 반면 root page의 key의 개수가 0일 경우, root page는 empty page이므로 root page를 `file_free_page()`를 통해 free page로 반환하고 header page의 정보도 수정해 주어야 합니다.
+
+여기서 특별한 경우가 있는데, root page의 key의 개수가 0이더라도 root page가 internal page이고 left most down page가 남아있으면 해당 page가 새로운 root page가 됩니다. 이렇게 `adjust_root_page()` 함수가 진행되고 종료가 됩니다.
 
 ### Implementing delayed merge
 기존의 in-memory based b+ tree의 `delete()` 함수는 key를 삭제 후 key의 개수가 capacity보다 작아지면
@@ -292,8 +299,8 @@ root page에서 삭제가 이루어졌을 때 호출되는 함수입니다. 또�
 
 2.  internal page인 경우
 
-    leaf page 경우에는 delayed merge를 수행할지 결정하기 위해 key의 개수가 0인지 확인해야합니다. 따라서 num_key 필드만 확인해주면 되지만 internal page는 key 말고도 가장 왼쪽 자식 페이지를 가리키는 leftmostdown_page_num 필드가 하나 더 존재합니다. 해당 필드가 0이 아니면 page의 가장 왼쪽 자식 page가 존재한다는 의미입니다. 다시 말해, num_key 값이 0임과 동시에 해당 필드도 0이어야 page의 key 개수가 0이라고 간주하고 `delayed_merge()`를 수행합니다.   
-따라서 internal page의 경우 delayed merge를 진행할 지 여부를 해당 필드의 값이 0인지 아닌지로 판단하게 됩니다. 이는 1-2-1의 과정이 있기에 가능한 것입니다. 이후엔 크게 두가지 경우로 나뉩니다.
+    leaf page 경우에는 delayed merge를 수행할지 결정하기 위해 key의 개수가 0인지 확인해야합니다. 따라서 num_key 필드만 확인해주면 되지만 internal page는 key 말고도 가장 왼쪽 자식 페이지를 가리키는 leftmostdown_page_num 필드가 하나 더 존재합니다. 해당 필드가 0이 아니면 page의 가장 왼쪽 자식 page가 존재한다는 의미입니다. 다시 말해, num_key 값이 0임과 동시에 해당 필드도 0이어야 page의 key 개수가 0이라고 간주하고 `delayed_merge()`를 수행합니다. 따라서 internal page의 경우 delayed merge를 진행할 지 여부를 해당 필드의 값이 0인지 아닌지로 판단하게 됩니다. 이는 1-2-1의 과정이 있기에 가능한 것입니다.   
+이후엔 크게 두가지 경우로 나뉩니다.
 
     2-1.  page가 비어있지 않은 경우, 종료되고 `db_delete()` 함수가 종료됩니다.
 
