@@ -163,30 +163,31 @@ void hash_delete(frame * fptr, hashtable * table);
 
 **Replacement Policy**
 ========================
-buffer manager APIs를 통해 page에 대한 read나 write를 수행하는 과정에서 해당 page가 버퍼에 존재하지 않으면
-**적절한 frame을 찾는** 과정이 수반됩니다. 적절한 frame을 결정하는 기준은 replacement policy에 따라 정해집니다.
-replacement policy는 LRU(least recently used) policy에 따라 사용된 적이 가장 오래된 page부터 victim을 선출하는 방식을 채택하였습니다.
+buffer manager API를 통해 page를 읽거나 쓸 때, 해당 page가 buffer에 존재하지 않으면
+**적절한 frame을 찾는** 과정이 필요합니다. 적절한 frame을 결정하는 기준은 replacement policy에 따라 정해집니다.
+replacement policy는 LRU(least recently used) policy에 따라 사용된 적이 가장 오래된 page부터 victim을 선택하는 방식을 채택하였고,
+이를 위해 linked list 기반의 LRU list를 유지합니다.
 
 ```c
-frame * get_frame_from_lru_list()
 void init_lru_list(int buf_num)
+frame * get_frame_from_lru_list()
 void update_lru_list(frame * fptr)
 ```
 
-LRU list는 frame들을 doubly linked-list 형태로 이은 것이며, head는 가장 최근에 사용된 page의 frame을, tail은 가장 오래전에 사용된
-page의 frame을 가리키도록 구현하였습니다. LRU list는 구현의 용이성을 위해 frame들이 생성되는 시점에서 초기화 하였으며,
-page에 대한 read나 write를 수행 후 LRU list를 update 해주었습니다.
+LRU list는 구현의 용이성을 위해 frame들이 생성되는 시점에서 초기화 하였습니다.   
+LRU list는 frame들을 doubly linked list 형태로 이은 것이며, head는 가장 최근에 사용된 page의 frame을, tail은 가장 오래 전에 사용된
+frame을 가리킵니다. LRU list를 유지하기 위해 page를 읽거나 쓴 이후에 `update_lru_list(frame * fptr)` 함수를 호출합니다.
 
 
 **Performance**
 ===============
 5000개 레코드 삽입시간 비교 => 약 7배 차이
 
-##### without buffer management layer(project2 기준) : 2.82 second
+##### without buffer(proejct2 기준) : 2.82 second
 
 ![buffer0](uploads/bf9b9e5e78a7564fda0ca2b482df09ab/buffer0.png)
 
-##### with buffer management layer(frame 20개) : 0.41 second
+##### with buffer consisting of 20 frames: 0.41 second
 
 ![buffer20](uploads/711e20ae558d1a138353771c983fc76d/buffer20.png)
 
@@ -194,7 +195,7 @@ page에 대한 read나 write를 수행 후 LRU list를 update 해주었습니다
 
 **Notes**
 ==========
-##### 1. page overwriting problem
+#### 1. page overwriting problem
 
 page에 대한 read 후 정보를 update 하고 write를 수행하는 sequence가 있을 때
 sequence들을 각각 차례대로 수행하는 것은 문제가 되지 않지만 하나의 sequence가 끝나기 전에
@@ -202,18 +203,18 @@ sequence들을 각각 차례대로 수행하는 것은 문제가 되지 않지�
 
 ex)
 ```c
-read_page(1)
+read_page(1);
 A(); // 1번 page를 읽고 변경 후 쓰는 작업을 하는 함수
-write_page(1)
+write_page(1);
 ```
 
 A 함수 내에서 변경되어 저장된 1번 page 정보가 write_page(1) 때문에 덮여써진다.
 
-##### 2. pinning problem
+#### 2. pinning problem
 
 project가 진행됨에 따라 고려해야 할 것
 
-`close_table(char *pathname)`, `shutdown_db()` 호출 시 아직 사용 중인 frame이 있는 경우
+`close_table(char *pathname)`, `shutdown_db()` 호출 시 아직 사용 중인 (isPinned == true) frame이 있는 경우
 
 `get_frame_from_lru_list()` 호출 시 frame들이 전부 사용 중이라 victim frame을 선택하지 못할 경우
 
