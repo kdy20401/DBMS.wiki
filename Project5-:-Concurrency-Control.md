@@ -57,7 +57,7 @@ trx_commit();
 
 
 
-**Buffer Manager With Transaction**
+**Buffer Manager with Transaction**
 ==================
 
 transaction 기능을 지원하는 DB operation 함수들을 구현하는 과정에서,
@@ -97,7 +97,7 @@ page latch를 다시 잡을 필요 없이 page에 쓰고, 쓰는 작업이 종�
 왜냐하면, 이미 해당 함수를 호출 전 `buf_read_page_trx()` 함수 내에서 이미 LRU list를 수정했기 때문입니다.
 
  
-**Flow of DB operation with transaction**
+**Flow of DB Operation with Transaction**
 =================================
 변경된 buffer manager API와 더불어 transaction 기능이 추가된 DB operation의 흐름은 다음과 같습니다.
 
@@ -114,31 +114,30 @@ page latch를 다시 잡을 필요 없이 page에 쓰고, 쓰는 작업이 종�
     2. leaf page를 읽어서 해당 record가 있는지 확인합니다.
     3. 해당 record가 존재하면 record lock을 요청합니다.
     4. record lock을 획득했다면 leaf page에 다시 접근해 값을 읽어옵니다.
-    5. 값을 변경 후 page를 버퍼에 써달라고 요청합니다.
+    5. 값을 변경 후 page를 buffer에 씁니다.
 
 
 **Record Lock**
 ===============
-레코드에 접근하여 값을 읽고 쓰기 위해 record 단위의 lock list를 유지합니다.
-transaction들은 레코드에 접근하기 전 record lock list에 lock을 매달게 됩니다.
+record에 접근하여 값을 읽고 쓰기 위해 record 단위의 lock list를 유지합니다.
+transaction들은 record를 읽거(read)나 변경(update)하기 위해 record lock list에 lock을 매달게 됩니다.
 이때 매다는 lock의 종류는 다음과 같습니다.
  
 1. S lock (Shared)
 2. X lock (Exclusive)
 
-S lock은 레코드를 읽으려는, 즉 db_find()를 수행하는 transaction이 매달고
-X lock은 레코드를 변경하려는, 즉 db_update()를 수행하는 transaction이 매답니다.
+S lock은 레코드를 읽으려는, 즉 `db_find()`를 수행하는 transaction이 매달고  
+X lock은 레코드를 변경하려는, 즉 `db_update()`를 수행하는 transaction이 매답니다.
 
-transaction이 record lock list에 lock을 매단 후 record에 접근해도 되는 상황이라면
-lock을 획득하게 되고 record를 읽거나 변경할 수 있습니다. 반면 접근하면 안되는 상황이라면
-lock을 획득하지 못하고 잠들게 됩니다. 이와 같은 과정은
+transaction이 record lock list에 lock을 매단 후 record에 접근해도 되는 상황이라면 lock을 획득하게 되고 record를 읽거나 변경할 수 있습니다.   
+반면 접근하면 안되는 상황이라면 lock을 획득하지 못하고 잠들게 됩니다. 이와 같은 과정은
 
-`lock_t* lock_acquire(int table_id, int64_t key, int trx_id, int lock_mode)` 함수에 의해 이루어집니다.
+* ##### `lock_t* lock_acquire(int table_id, int64_t key, int trx_id, int lock_mode)`
 
-lock_acquire() 함수를 호출하여 record lock list에 lock을 매단 후 lock을 획득 할지 말지에 대한 규칙이 필요합니다. 이 규칙에 의해
+함수에 의해 이루어집니다. `lock_acquire()` 함수를 호출하여 record lock list에 lock을 매달 때 lock을 획득 할지 말지에 대한 규칙이 필요합니다. 이 규칙에 의해
 record lock list가 유지되며, transaction들의 record에 대한 순차적인 접근이 보장됩니다.
 
-규칙은 lock_acquire() 내부의 `void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 에 구현되어 있습니다.
+record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에 `void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 함수로 구현하였습니다.
 간단히 설명하자면,
 
 1. 내가 매달은 lock 앞에 lock이 없으면 즉시 lock을 획득
