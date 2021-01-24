@@ -127,36 +127,35 @@ transaction들은 record를 읽거(read)나 변경(update)하기 위해 record l
 2. X lock (Exclusive)
 
 S lock은 레코드를 읽으려는, 즉 `db_find()`를 수행하는 transaction이 매달고  
-X lock은 레코드를 변경하려는, 즉 `db_update()`를 수행하는 transaction이 매답니다.
+X lock은 레코드를 변경하려는, 즉 `db_update()`를 수행하는 transaction이 매답니다.   
+유일하게 S lock과 S lock은 서로 conflict하지 않으며, 나머지 쌍의 경우는 conflict합니다. 
 
 transaction이 record lock list에 lock을 매단 후 record에 접근해도 되는 상황이라면 lock을 획득하게 되고 record를 읽거나 변경할 수 있습니다.   
 반면 접근하면 안되는 상황이라면 lock을 획득하지 못하고 잠들게 됩니다. 이와 같은 과정은
 
 * ##### `lock_t* lock_acquire(int table_id, int64_t key, int trx_id, int lock_mode)`
 
-함수에 의해 이루어집니다. `lock_acquire()` 함수를 호출하여 record lock list에 lock을 매달 때 lock을 획득 할지 말지에 대한 규칙이 필요합니다. 이 규칙에 의해
-record lock list가 유지되며, transaction들의 record에 대한 순차적인 접근이 보장됩니다.
+함수에 의해 이루어집니다. `lock_acquire()` 함수를 호출하여 record lock list에 lock을 매달 때 lock을 획득 할지 말지에 대한 규칙이 필요합니다.   
+이 규칙에 의해 record lock list가 유지되며, transaction들의 record에 대한 순차적인 접근이 보장됩니다.
 
-record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에 `void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 함수로 구현하였습니다.
+record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에 `void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 함수로 구현하였습니다.   
 간단히 설명하자면,
 
-1. 내가 매달은 lock 앞에 lock이 없으면 즉시 lock을 획득
-2. 내가 매달은 lock 앞의 lock의 주인 transaction이 잠들어 있으면 나도 잠듦
-3. 내가 매달은 lock 앞의 lock이 깨어있으면(=잠들지 않고 lock을 획득한 경우) 내가 매단 lock이 S lock 이거나,
-앞의 lock과 transaction이 같으면 lock을 획득
+1. 내가 매단 lock 앞의 lock의 주인 transaction이 잠들어 있으면 나도 잠듦
+2. 내가 매단 lock 앞에 lock이 없으면 즉시 lock을 획득
+3. 내가 매단 lock 앞의 lock들과 conflict 하지 않으면 획득, conflict 하면 잚듬
 
-S lock은 db_find()에 의해 매달아 지며, 단지 record를 읽기만 하므로 여러 transaction이 잠들지 않고 바로 lock을 얻어도 되는
-경우가 존재합니다.
+S lock은 `db_find()`에 의해 매달아 지며, 단지 record를 읽기만 하므로 잠들지 않고 바로 lock을 얻어도 되는 경우가 존재합니다.   
+예를 들면, 앞에 존재하는 모든 lock이 S lock이거나, 이미 동일한 transaction이 record lock을 획득한 경우 등이 있습니다.
 
 lock을 획득하지 못하면 해당 transaction은 잠이 들게 됩니다. 해당 transaction이 잠에서 깨어나 lock을 획득해서
 record에 접근 할 수 있으려면 앞에 매달려 있는 lock의 주인 transaction이 깨워 주어야 합니다. strict 2 phase locking 에
 의해(혹은 abort), 앞의 transaction이 commit 해야만 lock을 해제하고 뒤에 잠들어 있는 transaction을 깨우게 됩니다. 연산이 끝난 transaction이
 record lock list에 존재하는 자신의 lock들을 지우고, 뒤에 잠들어 있는 transaction을 깨워 lock을 획득하게 해주는 것은
 
+##### `int lock_release(lock_t * lock_obj)`
 
-`int lock_release(lock_t * lock_obj)` 함수에 의해 이루어집니다.
-
-lock_acquire() 함수에서 record에 대한 lock을 획득하는 규칙이 존재하듯이, lock_release() 함수에서도
+함수에 의해 이루어집니다.`lock_acquire()` 함수에서 record에 대한 lock을 획득하는 규칙이 존재하듯이, lock_release() 함수에서도
 뒤에 잠들어 있는 transaction들을 깨워 lock을 획득하게 만들어 주는 규칙이 존재합니다.
 
 lock을 깨우는 규칙은 lock을 획득하는 규칙에 비해 복잡합니다.
