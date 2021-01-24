@@ -138,7 +138,8 @@ transaction이 record lock list에 lock을 매단 후 record에 접근해도 되
 함수에 의해 이루어집니다. `lock_acquire()` 함수를 호출하여 record lock list에 lock을 매달 때 lock을 획득 할지 말지에 대한 규칙이 필요합니다.
 이 규칙에 의해 record lock list가 유지되며, transaction들의 record에 대한 순차적인 접근이 보장됩니다.
 
-record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에 `void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 함수로 구현하였습니다.   
+record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에   
+`void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 함수로 구현하였습니다.   
 간단히 설명하자면,
 
 1. 내가 매단 lock 앞의 lock의 주인 transaction이 잠들어 있으면 나도 잠듦
