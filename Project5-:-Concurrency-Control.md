@@ -1,10 +1,10 @@
 **Concurrency Control**
 =================
-지금 까지의 DBMS는 transaction 기능을 제공하지 않고 있습니다.
-project5에서는 transaction의 concurrency control 기능을 제공하여
-ACID 중 Isolation과 Consistency를 구현하는 것이 목적입니다.
+지금까지의 DBMS는 transaction 기능을 제공하지 않고 있습니다.   
+project5에서는 concurrency control를 구현하여
+transaction의 ACID 중 Isolation과 Consistency를 제공하는 것이 목적입니다.
 
-project4의 개념을 발전시켜 향상된 record-level locking을 구현합니다.
+이를 위해, project4의 lock table을 바탕으로 향상된 record-level locking을 구현합니다.
 
 **Lock Manager**
 ==============
@@ -16,83 +16,85 @@ transaction들의 conflict-serializable schedule을 제공하기 위해 Lock Man
 **Transaction**
 ===============
 
-project5에서는 기존의 [DB APIs](https://hconnect.hanyang.ac.kr/2020_ite2038_11800/2020_ite2038_2016025078/-/wikis/database-management-system-project2-:-Disk-Based-B--Tree-(milestone2)) 중, 다음 두 함수에 대해 transaction 기능을 지원합니다.
-1. `int db_find(int table_id, int64_t key, char * ret_val, int trx_id)`
-2. `int db_update(int table_id, int64_t key, char * values, int trx_id)`
+project5에서는 기존의 DB operation API 중, 다음 두 함수에 대해 transaction 기능을 지원합니다.
+1. ##### `int db_find(int table_id, int64_t key, char * ret_val, int trx_id)`
+2. ##### `int db_update(int table_id, int64_t key, char * values, int trx_id)`
 
+`db_update()` 함수는 project5를 위해 새롭게 만들어진 함수로써, key에 해당하는 record의 값을 `values`로 바꿉니다.   
+기존의 `db_insert()`와 `db_delete()` 함수에 대해선 transaction 기능을 제공하지 않습니다.   
 
 transaction을 시작하고, 끝내는 함수는 다음과 같습니다.
-1. `int trx_begin()`
+1. ##### `int trx_begin()`
 
-trx_begin() 함수는 transaction에 필요한 data들을 생성 및 초기화합니다. (e.g., transaction id, transaction node)
+`trx_begin()` 함수는 transaction에 필요한 data들을 생성 및 초기화합니다. (e.g., transaction id, transaction node)
 
-2. `int trx_commit(int trx_id)`
+2. ##### `int trx_commit(int trx_id)`
 
-trx_commit() 함수는 transaction이 종료되기 전 실행되는 함수로써, 관련된 data들을 lock table과 transaction table에서 삭제합니다.(shrinking phase of strict 2PL)
+`trx_commit()` 함수는 transaction이 종료되기 전 실행되는 함수로써, 관련된 data들을 lock table과 transaction table에서 삭제합니다.(shrinking phase of strict 2PL)
 
 transaction과 관련된 정보(e.g., lobal transaction id, transaction table 등)에 여러 transaction이 동시에 접근할 경우에 순차적인 접근을 보장하기 위해
 mutex인 trx_manager_latch을 사용하였습니다. 
 
 
-하나의 transaction은 여러 db_find()와 db_update() 함수를 trx_begin()과 trx_commit()으로
+하나의 transaction은 여러 `db_find()`와 `db_update()` 함수를 `trx_begin()`과 `trx_commit()`으로
 감싸는 방식으로 구성됩니다. 즉, 아래와 같습니다.
 
 
 ```
 <Transaction>
-trx_begin()
+trx_begin();
 
-db_find()
-db_find()
+db_find();
+db_find();
 ...
-db_update()
+db_update();
 
-trx_commit()
+trx_commit();
 ```
 
 여러 transaction이 동시에 DB에 접근해도 순차적인 접근을 보장하도록
-db_find()와 db_update()는 record-level locking을 통해 구현합니다.
+`db_find()`와 `db_update()` 함수는 record-level locking을 통해 구현합니다.
 
 
 
-**Buffer Manager**
+**Buffer Manager With Transaction**
 ==================
 
-transaction 기능을 지원하는 DB operation을 구현하는 과정에서,
-여러 transaction들이 동시에 buffer layer에 접근하는 상황이 일어납니다.
+transaction 기능을 지원하는 DB operation 함수들을 구현하는 과정에서,
+여러 transaction들이 동시에 buffer layer에 접근하는 상황이 일어납니다.   
 따라서 이러한 상황에서 일어날 수 있는 문제들을 방지하고자 다음을 제공합니다.
 
 1. page latch(mutex)
 2. buffer manager latch(mutex)
 
-page latch는 여러 transaction들이 동시에 동일한 page에 접근하는 것을
+page latch는 여러 transaction들이 동시에 buffer의 동일한 page에 접근하는 것을
 막기 위한 mutex로써, page에 접근하여 읽거나 쓰기 전 반드시 해당 page의 latch를 잡아야 합니다.
 
-하지만 page latch 만으로 buffer를 여러 transaction으로부터 안전하게 보호하기 어렵습니다.
-왜냐하면 다음과 같은 상황들이 존재합니다.
+하지만 page latch 만으로 buffer의 page들을 여러 transaction으로부터 안전하게 보호하기 어렵습니다.
+왜냐하면 다음과 같은 상황들이 존재하기 때문입니다.
 
 1. 여러 transaction들이 동시에 buffer의 LRU list를 수정하는 경우
 2. 한 transaction이 frame에 접근하려고 하는 찰나에 해당 frame의 page가 다른 transaction 때문에 eviction 되는 경우 
 
-그래서 buffer 전체를 보호하기 위해 buffer manager latch가 필요합니다.
-따라서 buffer로 부터 page를 읽거나 쓰기 위해 buffer manager latch, page latch 순으로 잡아야 하고,
+그래서 buffer 전체를 보호 해주는 buffer manager latch가 필요합니다.
+안전하게 page를 읽거나 쓰기 위해 buffer manager latch, page latch 순서로 latch를 잡아야 하며,   
 LRU list를 수정하거나 page를 eviction하는 과정들은 buffer manager latch를 해제하기 전에 이루어져야 합니다.
 
 이에 따라 변경된 buffer manager API는 다음과 같습니다.
-1. `frame * buf_read_page_trx(int table_id, pagenum_t page_num, page_t * dest)`
-2. `void buf_write_page_trx(int table_id, pagenum_t page_num, page_t * src)`
+1. ##### `frame * buf_read_page_trx(int table_id, pagenum_t page_num, page_t * dest)`
+2. ##### `void buf_write_page_trx(int table_id, pagenum_t page_num, page_t * src)`
 
-buf_read_page_trx() 함수는 시작과 동시에 buffer manager latch를 잡으며,
-타깃 page를 찾으면 page latch를 잡습니다. page latch를 얻은 후 page를 메모리로 올리거나 LRU list를 수정하는 등의 일을 수행합니다. 그리고 함수가 끝나기 전에 buffer manager latch를 해제합니다. 함수가 끝난 뒤,
-더 이상 page에 대해 접근할 필요가 없으면 바로 page latch를 해제합니다.
+`buf_read_page_trx()` 함수는 시작과 동시에 buffer manager latch를 잡으며, 타깃 page를 찾으면 page latch를 잡습니다.   
+page latch를 얻은 후 page를 buffer의 frame으로 올리거나 LRU list를 수정하는 등의 일을 수행합니다. 그리고 함수가 끝나기 전에 buffer manager latch를 해제합니다.   
+함수가 끝난 뒤, 더 이상 page에 대해 접근할 필요가 없으면 바로 page latch를 해제합니다.
 
-page를 수정한 후 버퍼에 page를 쓰는 작업은 버퍼로 부터 page를 읽어오는 과정이 선행됩니다.
-(db_find()와 db_update()만 transaction기능을 제공하는 이번 프로젝트에 한정)
-즉, buf_read_page_trx() 함수를 실행 후 buf_write_page_trx() 함수를 호출하기 때문에
-page latch를 다시 잡을 필요 없이 frame에 쓰면 됩니다. 쓰는 작업이 종료되면 그제서야 page latch를 해제합니다.
+page를 수정한 후 buffer에 page를 쓰는 작업은 buffer로 부터 page를 읽어오는 과정이 선행됩니다.
+(`db_find()`와 `db_update()` 함수만 transaction 기능을 제공하기 때문에)   
+즉, `buf_read_page_trx()` 함수를 실행 후 `buf_write_page_trx()` 함수를 호출하기 때문에
+page latch를 다시 잡을 필요 없이 page에 쓰고, 쓰는 작업이 종료되면 그제서야 page latch를 해제합니다.
 
-그런데 buf_write_page_trx() 내부에서는 LRU list를 수정하지 않습니다.
-왜냐하면, 이미 해당 함수를 호출 전 buf_read_page_trx() 함수 내에서 이미 LRU list를 수정했기 때문입니다.
+그리고 `buf_write_page_trx()` 함수 내부에서는 LRU list를 수정하지 않습니다.
+왜냐하면, 이미 해당 함수를 호출 전 `buf_read_page_trx()` 함수 내에서 이미 LRU list를 수정했기 때문입니다.
 
  
 **Flow of DB operation with transaction**
