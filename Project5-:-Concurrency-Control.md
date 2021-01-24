@@ -130,12 +130,12 @@ S lock은 레코드를 읽으려는, 즉 `db_find()`를 수행하는 transaction
 X lock은 레코드를 변경하려는, 즉 `db_update()`를 수행하는 transaction이 매답니다.   
 유일하게 S lock과 S lock은 서로 conflict하지 않으며, 나머지 쌍의 경우는 conflict합니다. 
 
-transaction이 record lock list에 lock을 매단 후 record에 접근해도 되는 상황이라면 lock을 획득하게 되고 record를 읽거나 변경할 수 있습니다.   
+transaction이 record lock list에 lock을 매단 후 record에 접근해도 되는 상황이라면 lock을 획득하게 되고 record를 읽거나 변경할 수 있습니다.  
 반면 접근하면 안되는 상황이라면 lock을 획득하지 못하고 잠들게 됩니다. 이와 같은 과정은
 
 * ##### `lock_t* lock_acquire(int table_id, int64_t key, int trx_id, int lock_mode)`
 
-함수에 의해 이루어집니다. `lock_acquire()` 함수를 호출하여 record lock list에 lock을 매달 때 lock을 획득 할지 말지에 대한 규칙이 필요합니다.   
+함수에 의해 이루어집니다. `lock_acquire()` 함수를 호출하여 record lock list에 lock을 매달 때 lock을 획득 할지 말지에 대한 규칙이 필요합니다.
 이 규칙에 의해 record lock list가 유지되며, transaction들의 record에 대한 순차적인 접근이 보장됩니다.
 
 record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에 `void insert_into_record_lock_list(lt_bucket * sentinel, lock_t * lock_obj)` 함수로 구현하였습니다.   
