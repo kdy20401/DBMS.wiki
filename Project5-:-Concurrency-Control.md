@@ -146,8 +146,9 @@ record lock list를 유지하는 규칙은 `lock_acquire()` 함수 내부에
 2. 내가 매단 lock 앞에 lock이 없으면 즉시 lock을 획득
 3. 내가 매단 lock 앞의 lock들과 conflict 하지 않으면 획득, conflict 하면 잚듬
 
-S lock은 `db_find()`에 의해 매달아 지며, 단지 record를 읽기만 하므로 잠들지 않고 바로 lock을 얻어도 되는 경우가 존재합니다.   
-예를 들면, 앞에 존재하는 모든 lock이 S lock이거나, 이미 동일한 transaction이 record lock을 획득한 경우 등이 있습니다.
+3의 경우의 예를 들면, 내가 매단 lock이 X lock이고 앞에 존재하는 lock의 타입에 상관없이 서로 conflict하므로 잠들어야 합니다.   
+반대로, 내가 매단 lock이 S lock이고 앞에 존재하는 모든 lock의 타입이 S lock 이라면 서로 conflict하지 않으므로 획득합니다.   
+또한, 한 transaction에서 동일한 record에 두 번 이상 접근하는 경우에, 이미 해당 record에 대해 lock을 획득했다면 기다리지 않고 lock을 획득합니다.
 
 lock을 획득하지 못하면 해당 transaction은 잠이 들게 됩니다. 해당 transaction이 잠에서 깨어나 lock을 획득해서
 record에 접근 할 수 있으려면 앞에 매달려 있는 lock의 주인 transaction이 깨워 주어야 합니다. strict 2 phase locking 에
@@ -156,7 +157,7 @@ record lock list에 존재하는 자신의 lock들을 지우고, 뒤에 잠들�
 
 * ##### `int lock_release(lock_t * lock_obj)`
 
-함수에 의해 이루어집니다.`lock_acquire()` 함수에서 record에 대한 lock을 획득하는 규칙이 존재하듯이, lock_release() 함수에서도
+함수에 의해 이루어집니다.`lock_acquire()` 함수에서 record에 대한 lock을 획득하는 규칙이 존재하듯이, `lock_release()` 함수에서도
 뒤에 잠들어 있는 transaction들을 깨워 lock을 획득하게 만들어 주는 규칙이 존재합니다.
 
 lock을 깨우는 규칙은 lock을 획득하는 규칙에 비해 복잡합니다.
@@ -167,7 +168,7 @@ lock을 깨우는 규칙은 lock을 획득하는 규칙에 비해 복잡합니�
 
 2의 경우에 뒤에 있는 lock을 깨우지 않는 이유는 내가 아닌 앞에 있는 lock이 내 뒤에 있는 lock을
 깨워주어야 하기 때문입니다. 내 앞에 있는 lock이 lock을 획득 하지 못했는데 내가 내 뒤에 있는 lock을 깨워버리면
-record에 대한 순차적인 접근이 보장되지 않습니다. 하지만 예외 상황이 존재합니다.
+record에 대한 순차적인 접근이 보장되지 않습니다. 또한, 내 뒤에 있는 lock과 내 앞에 있는 lock이 conflict 관계인데, 뒤에 있는 lock을 깨워선 안될 것입니다.  하지만 예외 상황도 존재합니다.
 
 ```
   T1        T2        T1
@@ -175,15 +176,15 @@ S lock -- S lock -- X lock
 acquired  acquired  waiting
 ```
 
-이 상황에서 commit 혹은 abort로 인해 T2(transaction 2)에 대해 lock_release()를 실행할 때,
-내 뒤와 앞에 모두 lock이 존재하지만 이 경우에는 내 앞에 있는 lock이 내 뒤에 있는 lock을 깨우지 못하므로
+이 상황에서 commit 혹은 abort로 인해 T2(transaction 2)의 S lock에 대해 `lock_release()` 함수를 실행할 때,
+내 뒤와 앞에 모두 lock이 존재하지만 2 phase locking에 의해 내 앞에 있는 lock이 내 뒤에 있는 lock을 깨우지 못하므로
 내가 깨워야합니다.
 
 이런 예외 상황과 더불어, 내 뒤에 있는 lock 하나가 아닌 뒤에 있는 lock들 까지도 깨워야 하는 등
 여러가지 상황들이 존재합니다. 이를 고려하여 구현하였습니다.
 
-lock_acquire()와 lock_release()는 lock table에 접근하며, record lock list의 수정을 가하는 작업을 포함하므로,
-여러 transaction이 동시에 실행하면 문제가 생기기 때문에, lock table에 순차적인 접근을 보장하기 위해 mutex인 lock_table_latch을 사용하였습니다.
+`lock_acquire()`와 `lock_release()`는 lock table에 접근하며, record lock list의 수정을 가하는 작업을 포함하므로,
+여러 transaction이 동시에 실행하면 문제가 생기기 때문에, lock table 자체에도 순차적인 접근을 보장하기 위해 mutex인 lock_table_latch을 사용하였습니다.
 
 **Deadlock detection**
 ======================
