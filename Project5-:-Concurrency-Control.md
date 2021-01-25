@@ -236,6 +236,84 @@ T1이 1번 table의 key가 1인 record에 X lock을 달았으며, 해당 lock이
 구현은 queue 자료구조를 사용하여 시작 transaction(위의 그림으로 치면 T2)이 기다리는 모든 transaction들을
 탐색하여 queue에 넣습니다. 그리고 하나씩 queue에서 빼면서 해당 transaction이 기다리는 모든 transaction들을 탐색하며 queue에 넣습니다. 이렇게 하면 이 queue에는 시작 transaction이 기다리는 transaction들이 존재하게 됩니다. 따라서 queue에 시작 transaction(위의 그림으로 치면 T2)이 들어오는 경우 deadlock을 탐지하게 됩니다.
 
+```
+bool is_deadlock(lock_t * suspect_lock)
+{
+	int start_trx_id; // 시작 transaction
+        int trx_id, checked_trx_num, total_trx_num;
+	trx_node * node;
+	lock_t *lock, *prev_lock;
+
+	checked_trx_num = 0;
+	total_trx_num = trx_table.trx_num;
+	start_trx_id = suspect_lock->trx_id;
+
+	init_wait_queue();
+	prev_lock = suspect_lock->prev;
+	
+	// insert transactions to queue which a transaction causing a deadlock waits for
+	while(prev_lock != NULL)
+	{	
+		if(prev_lock->trx_id != start_trx_id)
+		{
+			w_enqueue(prev_lock->trx_id);
+		}
+		prev_lock = prev_lock->prev;
+	}
+
+	while((trx_id = w_dequeue()) != -1)
+	{
+		// if checked all transactions : no deadlock exists
+		if(checked_trx_num == total_trx_num - 1)
+		{
+			break;
+		}
+
+		node = find_trx_node(trx_id);
+                
+                // do not need to check transaction twice which was inserted to queue before 
+		if(node->checked == true)
+		{
+			continue;
+		}
+
+		checked_trx_num++;
+		node->checked = true;
+		lock = node->head;
+
+		while(lock != NULL)
+		{
+			if(lock->status == WAITING)
+			{
+				prev_lock = lock->prev;
+
+				while(prev_lock != NULL)
+				{
+                                        // if transaction which is about to be inserted to queue is same as the start transaction : deadlock exists
+                                        // and initialize the array which is similar to visited array in BFS
+					if(prev_lock->trx_id == start_trx_id)
+					{
+						uncheck_trx_nodes();
+						destroy_wait_queue();
+						return true;
+					}
+					else if(prev_lock->trx_id != lock->trx_id)
+					{
+						w_enqueue(prev_lock->trx_id);
+					}
+					prev_lock = prev_lock->prev;
+				}
+			}
+			lock = lock->trx_next;
+		}
+	}
+        
+        // initialize the array which is similar to visited array in BFS
+	uncheck_trx_nodes();
+
+	return false;
+}
+```
  
 **Abort**
 =========
