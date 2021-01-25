@@ -289,8 +289,8 @@ bool is_deadlock(lock_t * suspect_lock)
 
 		while(prev_lock != NULL)
 		{
-                    // if transaction which is about to be inserted to queue is same as the start transaction : deadlock exists
-                    // and initialize the array which is similar to visited array in BFS
+                    // if transaction which is about to be inserted to queue is same as the start transaction
+                    //  : deadlock exists. and initialize the array which is similar to visited array in BFS
 	            if(prev_lock->trx_id == start_trx_id)
 		    {
 		        uncheck_trx_nodes();
