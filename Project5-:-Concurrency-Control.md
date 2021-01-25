@@ -190,13 +190,14 @@ acquired  acquired  waiting
 ======================
 deadlock detection은 pessimistic concurrency control 기반의 detection 방법으로써,
 transaction이 record lock list에 lock을 매달았을 때 잠드는 경우 즉, 한 transaction이
-다른 transaction을 기다리는 경우가 생길 때 마다 실행됩니다.
+다른 transaction을 기다리는 경우가 생길 때마다 실행됩니다.
 
-deadlock을 탐지하는 방법을 설명하기 전, transaction table 이 있습니다.
-trx_begin()을 통해 transaction이 생성되면, 해당 transaction은 고유한 transaction id를 할당받게 됩니다.
+deadlock을 탐지하는 방법을 설명하기 전, transaction table에 대한 설명이 필요합니다.  
+`trx_begin()`을 통해 transaction이 생성되면, 해당 transaction은 고유한 transaction id를 할당받게 됩니다.
 그리고 자신의 transaction node를 만들어서 transaction table에 추가하게 됩니다.
 transaction table은 linked-list 방식으로 연결된 table이며 각 노드에는 해당 transaction의 정보들이 들어있습니다.
-예를 들면, 자신의 transaction id, 자기가 매달아 놓은 lock들을 순회할 수 있도록 가리키는 포인터 등등이 있습니다. 또한, lock들은 자신을 매단 transaction의 id값을 가지고 있어 자신의 주인 transaction이 누구인지 알 수 있습니다. 
+예를 들면, 자신의 transaction id, 자기가 매달아 놓은 lock들을 순회할 수 있도록 가리키는 head pointer 등이 있습니다.   
+또한, lock object는 자신을 매단 transaction의 id 값을 가지고 있어 자신의 주인 transaction이 누구인지 알 수 있습니다. 
 
 
 ```
@@ -228,8 +229,9 @@ deadlock detection 알고리즘은 `bool is_deadlock(lock_t * suspect_lock)`에 
 만약 현재 실행되고 있는 모든 transaction들을 모두 탐색했는데도 T2을 다시 탐색하지 못한다면 이는 cycle이 없다는 의미이고, deadlock이
 탐지되지 않았다는 것을 의미합니다.
 
-위의 그림에서, 1번 table의 key가 2인 레코드에 lock을 매단 T2가 T1을 기다리고 있습니다.
-그리고 그 위의 record lock list에서 이미 T1은 T2를 기다리고 있습니다. 즉 사이클이 존재함(T1 <-> T2)으로 deadlock입니다.
+위의 그림에서, 1번 table의 key가 2인 record에 lock을 매단 T2가 T1을 기다리고 있습니다. deadlock의 존재유무를 확인하기 위해, T1이 어떤
+transaction들을 기다리고 있는지 확인해야합니다. 이때 transaction table에 저장된 T1의 정보를 통해서 T1이 매단 lock을 하나씩 탐색하며 확인하게 됩니다.
+T1이 1번 table의 key가 1인 record에 X lock을 달았으며, 해당 lock이 기다리는 lock의 주인 transaction이 T2입니다. 따라서 사이클이 존재함(T1 <-> T2)으로 deadlock입니다.
 
 구현은 queue 자료구조를 사용하여 시작 transaction(위의 그림으로 치면 T2)이 기다리는 모든 transaction들을
 탐색하여 queue에 넣습니다. 그리고 하나씩 queue에서 빼면서 해당 transaction이 기다리는 모든 transaction들을 탐색하며 queue에 넣습니다. 이렇게 하면 이 queue에는 시작 transaction이 기다리는 transaction들이 존재하게 됩니다. 따라서 queue에 시작 transaction(위의 그림으로 치면 T2)이 들어오는 경우 deadlock을 탐지하게 됩니다.
@@ -237,18 +239,18 @@ deadlock detection 알고리즘은 `bool is_deadlock(lock_t * suspect_lock)`에 
  
 **Abort**
 =========
-db_find(), db_update() 실행 중에 deadlock이 발생하면 더 이상 transaction들이 실행 될 수 없으므로
+`db_find()`, `db_update()` 실행 중에 deadlock이 발생하면 더 이상 transaction들이 실행 될 수 없으므로
 deadlock을 발생시킨 transaction을 abort하게 됩니다. 이는 `void trx_abort(int trx_id)` 에 구현되어 있으며, 다음의 작업을 포함합니다.
 
 1. 해당 transaction이 변경한 record의 값 되돌리기
-2. 해당 transaction이 매단 모든 lock들을 release
+2. 해당 transaction이 매단 모든 lock들을 제거
 3. 해당 transaction의 정보를 transaction table에서 제거
 
 transaction table에 속한 transaction node들은 이후에 혹시 해당 transaction이 abort되면 
-자신이 변경한 값을 되돌리기 위해서 rollback list를 가지고 있습니다. 이 rollback list에는 자신이 변경한 record의 원래 값들을 마치 스택과 같이 역순으로 저장하고 있습니다. rollback list에 원래의 값을 저장하는 시점은 transaction이 db_update() 내에서 lock_acquire()을 호출하여 lock을 획득한 후 레코드에 값을 쓴 이후입니다. 따라서 rollback list에 값이 존재한다면
-이미 해당 record에 변경이 가해졌었음을 의미합니다. 따라서 나중에 transaction이 abort가 되면 자신의 transaction node의
-rollback list에 있는 모든 값들을 순서대로 record의 값을 db_update()를 통해 되돌려 주면 됩니다. 값을 되돌리는 와중에
-다른 transaction이 해당 record에 접근해 바꾸기 전 값이 아닌 abort된 transaction이 바꿔버린 dirty한 값을 읽는 상황은 생기지 않습니다.
+자신이 변경한 값을 되돌리기 위해서 rollback list를 가지고 있습니다. 이 rollback list에는 자신이 변경한 record의 원래 값들을 마치 스택과 같이 역순으로 저장하고 있습니다.   
+rollback list에 원래의 값을 저장하는 시점은 transaction이 `db_update()` 내에서 `lock_acquire()`을 호출하여 lock을 획득한 후 record에 값을 쓴 이후입니다. 다시 말해, rollback list에 값이 존재한다면 이미 해당 record에 변경이 가해졌었음을 의미합니다. 따라서 나중에 transaction이 abort가 되면 자신의 transaction node의
+rollback list에 있는 모든 값들을 순서대로 record의 값을 `db_update()`를 통해 되돌려 주면 됩니다.   
+값을 되돌리는 와중에 다른 transaction이 해당 record에 접근해 바꾸기 전 값이 아닌 abort된 transaction이 바꿔버린 dirty한 값을 읽는 상황은 생기지 않습니다.
 왜냐하면 record에 대한 순차적인 접근이 record lock list에 의해 보장되기 때문입니다. 다시 말해, 앞에 있는 lock이 X lock이기 때문에 다른 transaction은 lock을 획득하지 못하고 기다릴 수 밖에 없습니다.
 
 
