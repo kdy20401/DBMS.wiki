@@ -239,79 +239,79 @@ T1이 1번 table의 key가 1인 record에 X lock을 달았으며, 해당 lock이
 ```
 bool is_deadlock(lock_t * suspect_lock)
 {
-	int start_trx_id; // 시작 transaction
-        int trx_id, checked_trx_num, total_trx_num;
-	trx_node * node;
-	lock_t *lock, *prev_lock;
+    int start_trx_id; // 시작 transaction
+    int trx_id, checked_trx_num, total_trx_num;
+    trx_node * node;
+    lock_t *lock, *prev_lock;
 
-	checked_trx_num = 0;
-	total_trx_num = trx_table.trx_num;
-	start_trx_id = suspect_lock->trx_id;
+    checked_trx_num = 0;
+    total_trx_num = trx_table.trx_num;
+    start_trx_id = suspect_lock->trx_id;
 
-	init_wait_queue();
-	prev_lock = suspect_lock->prev;
+    init_wait_queue();
+    prev_lock = suspect_lock->prev;
 	
-	// insert transactions to queue which a transaction causing a deadlock waits for
-	while(prev_lock != NULL)
-	{	
-		if(prev_lock->trx_id != start_trx_id)
-		{
-			w_enqueue(prev_lock->trx_id);
-		}
-		prev_lock = prev_lock->prev;
-	}
-
-	while((trx_id = w_dequeue()) != -1)
+    // insert transactions to queue which a transaction causing a deadlock waits for
+    while(prev_lock != NULL)
+    {	
+        if(prev_lock->trx_id != start_trx_id)
 	{
-		// if checked all transactions : no deadlock exists
-		if(checked_trx_num == total_trx_num - 1)
-		{
-			break;
-		}
-
-		node = find_trx_node(trx_id);
-                
-                // do not need to check transaction twice which was inserted to queue before 
-		if(node->checked == true)
-		{
-			continue;
-		}
-
-		checked_trx_num++;
-		node->checked = true;
-		lock = node->head;
-
-		while(lock != NULL)
-		{
-			if(lock->status == WAITING)
-			{
-				prev_lock = lock->prev;
-
-				while(prev_lock != NULL)
-				{
-                                        // if transaction which is about to be inserted to queue is same as the start transaction : deadlock exists
-                                        // and initialize the array which is similar to visited array in BFS
-					if(prev_lock->trx_id == start_trx_id)
-					{
-						uncheck_trx_nodes();
-						destroy_wait_queue();
-						return true;
-					}
-					else if(prev_lock->trx_id != lock->trx_id)
-					{
-						w_enqueue(prev_lock->trx_id);
-					}
-					prev_lock = prev_lock->prev;
-				}
-			}
-			lock = lock->trx_next;
-		}
+	    w_enqueue(prev_lock->trx_id);
 	}
-        
-        // initialize the array which is similar to visited array in BFS
-	uncheck_trx_nodes();
+        prev_lock = prev_lock->prev;
+    }
 
-	return false;
+    while((trx_id = w_dequeue()) != -1)
+    {
+        // if checked all transactions : no deadlock exists
+	if(checked_trx_num == total_trx_num - 1)
+	{
+	    break;
+	}
+
+	node = find_trx_node(trx_id);
+                
+        // do not need to check transaction twice which was inserted to queue before 
+	if(node->checked == true)
+	{
+	    continue;
+	}
+
+	checked_trx_num++;
+	node->checked = true;
+	lock = node->head;
+
+	while(lock != NULL)
+	{
+	    if(lock->status == WAITING)
+	    {
+		prev_lock = lock->prev;
+
+		while(prev_lock != NULL)
+		{
+                    // if transaction which is about to be inserted to queue is same as the start transaction : deadlock exists
+                    // and initialize the array which is similar to visited array in BFS
+	            if(prev_lock->trx_id == start_trx_id)
+		    {
+		        uncheck_trx_nodes();
+			destroy_wait_queue();
+			return true;
+		    }
+		    else if(prev_lock->trx_id != lock->trx_id)
+		    {
+		        w_enqueue(prev_lock->trx_id);
+		    }
+		    prev_lock = prev_lock->prev;
+		}
+	    }
+	    lock = lock->trx_next;
+	}
+    }
+    
+    // initialize the array which is similar to visited array in BFS
+    uncheck_trx_nodes();
+
+    return false;
 }
 ```
  
