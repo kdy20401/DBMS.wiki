@@ -1,1 +1,1 @@
-wiki for database management system projects.
+Welcome to the DBMS wiki!
