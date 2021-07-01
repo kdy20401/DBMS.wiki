@@ -1,1 +1,1 @@
-wiki for 2-2 database management system class projects.
+documents for database management projects.
