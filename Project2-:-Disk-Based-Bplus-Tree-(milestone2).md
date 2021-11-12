@@ -1,13 +1,13 @@
 **Disk Based B+ Tree**
 =======================
-디스크 상의 page에 빠른 접근을 위한 b+ tree index 구조를 구현하는 것이 milestone2 입니다.
+b+ tree index 구조를 바탕으로 데이터베이스 record 연산을 구현하는 것이 milestone2 입니다.
 
 # **Feature**
-* Amittai Aviram의 in memory based b+ tree 코드를 바탕으로 하였습니다. (중복 키를 허용하지 않습니다.)
+* Amittai Aviram의 memory based b+ tree 코드를 바탕으로 하였습니다. (중복 키를 허용하지 않습니다.)
 * layered architecture : disk level의 연산들은 file manager API를 통해 이루어집니다.
 * record에 대한 탐색, 삽입, 삭제 연산들을 API로 제공합니다.
 * record의 삽입, 삭제 연산으로 인한 page의 변경은 disk에 즉시 반영됩니다.
-* 삭제 연산시 disk I/O를 줄이기 위하여 delayed merge를 구현합니다.
+* 삭제 연산시 disk I/O를 줄이기 위하여 delayed merge를 사용합니다.
 * project source files -> [project2 files](https://hconnect.hanyang.ac.kr/2020_ite2038_11800/2020_ite2038_2016025078/-/tree/master/Project2)
 
 # **Data File**
@@ -20,7 +20,7 @@ open, write와 같은 system call을 통해 data file을 생성 및 수정합니
 * free page
 
 # **Page**
-page는 data file을 구성하는 단위이며, 크기는 4096MB로 고정되어있습니다. 모든 page의 크기가 동일하기 때문에, data file의 특정한 page에 접근할때 필요한 offset을 지정하기 용이합니다.
+page는 data file을 구성하는 단위이며, 크기는 4096MB로 고정되어있습니다. 모든 page의 크기가 동일하기 때문에, data file의 특정 page에 접근할때 필요한 offset을 지정하기 용이합니다.
 
 #### 1. header page
 header page는 data file의 meta data를 담고 있는 page입니다. (root page의 번호, free page의 번호 등등)
@@ -70,8 +70,8 @@ file manager API는 file.h에 선언되어 있습니다.
 
 data file의 page를 읽거나 쓰기 위해 pread() 혹은 pwrite()에 인자로 넣을 offset이 필요한데, 이를 page 크기인 4096의 배수로 지정하여 특정 page에 접근을 용이하게 합니다. 예를 들어, 2번 page에 접근할 때 offset은 4096 * 2입니다. 
 
-# **DB Operation API**
-table을 열고 record를 탐색, 삽입, 삭제하는 작업들은 다음과 같은 DB operation API를 통해 이루어집니다. DB operation API는 bpt.h에 선언되어 있습니다.
+# **DB Record Operations**
+table을 열고 record를 탐색, 삽입, 삭제하는 작업들은 다음과 같은 함수들을 통해 이루어집니다. 해당 함수들은 bpt.h에 선언되어 있습니다.
 
 * `int open_table(char *pathname)`
 * `int db_find(int64_t key, char *ret_val)`
