@@ -1,11 +1,11 @@
 **Buffer Management**
 =========================
-buffer layer는 DBMS의 layer 중 index layer와 disk layer 사이에 위치한 layer입니다.
+buffer management layer는 DBMS의 layer 중 index layer와 disk layer 사이에 위치한 layer입니다.
 
-두 layer만 존재하는 상황에선 page에 대한 연산들은 disk layer가 제공하는 API를 통해 이루어집니다.
+두 layer만 존재하는 상황에선 page에 대한 연산들은 disk management layer가 제공하는 API를 통해 이루어집니다.
 이는 매 연산마다 disk I/O를 유발시켜 DBMS의 성능을 저하시키는 원인이 됩니다.
 따라서 성능을 증가시키기 위해 memory buffer를 두 layer 사이에 둔 다음, page를 buffer에 올려두고 연산을 수행하게 됩니다.
-이 것이 가능한 이유는 disk의 접근 속도는 수백 us ~ 수 ms 정도인 반면, memory(RAM)의 접근 속도는 수십 ns 정도기 때문입니다. 
+이 것이 가능한 이유는 disk의 접근 속도는 수백 us ~ 수 ms 정도인 반면, memory(RAM)의 접근 속도는 수십 ns 정도기 때문입니다(약 1000배).
  
 **Before Moving On**
 ====================
@@ -13,10 +13,10 @@ buffer layer는 DBMS의 layer 중 index layer와 disk layer 사이에 위치한 
 
 #### 1. table의 개수
 
-하나의 table, 즉 하나의 data file만을 사용했던 project2와는 달리, project3에선 최대 10개의 table을 사용하게 됩니다. 그리고 각
+하나의 databse table, 즉 하나의 data file만을 사용했던 project2와는 달리, project3에선 최대 10개의 table을 사용하게 됩니다. 그리고 각
 table은 고유한 id값을 유지해야합니다. 이를 위해 table id를 index로 하는 전역 배열 `table_info tables[MAX_TABLE + 1]`를 사용하며, table_info 타입은 table.h 헤더파일에 정의하였습니다.
 
-그리고, 특정 table에 대한 연산을 가능하게 하기 위해, project2의 `int open_table(char * pathname)` 함수는 pathname에 해당하는 테이블을 열었을 때 그 테이블을 다른 테이블과 구별시켜주는 table_id 값을 반환하게 됩니다. 그리고 DB opertion API인 `db_find()`, `db_insert()`, `db_delete()` 함수의 parameter에도 `int table_id`가 추가됩니다. 즉, 특정 table에 대한 API일 경우 parameter에 `int table_id`가 추가됩니다.
+그리고, 특정 table에 대한 연산을 가능하게 하기 위해, project2의 `int open_table(char * pathname)` 함수는 pathname에 해당하는 테이블을 열었을 때 그 테이블을 다른 테이블과 구별시켜주는 table_id 값을 반환하게 됩니다. 그리고 DB record operation 함수인 `db_find()`, `db_insert()`, `db_delete()` 함수의 parameter에도 `int table_id`가 추가됩니다. 즉, 특정 table에 대한 API일 경우 parameter에 `int table_id`가 추가됩니다.
 
 #### 2. ptype.h 헤더파일
 
@@ -24,7 +24,8 @@ table은 고유한 id값을 유지해야합니다. 이를 위해 table id를 ind
 새로운 헤더파일인 ptype.h에 옮김으로써 다른 헤더파일들이 file.h를 불필요하게 많이 include하지 않도록 하였습니다.
 
 
-**Goals of Buffer Mangaer**
+
+**Goal of Buffer Manager**
 ==========================
 #### 1. write buffering
 
@@ -66,22 +67,6 @@ disk에 쓸지 말지 결정하게 됩니다.
 *  next, prev : 다른 frame을 가리키는 포인터. LRU list를 유지하는데 사용됩니다.
 
 buffer는 frame pointer 배열을 `malloc()`으로 동적할당하여 만들어집니다.
-
-**DB Operation API**
-=====================
-project3의 변경된 명세에 따라 기존의 DB Operation API들을 수정하였습니다.
-    
-1.  #### `int open_table(char * pathname)`
-
-    pathname에 해당하는 table(data file)을 연 후 unique table id를 반환합니다. 한 번에 최대 10개의 table을 열 수 있고 따라서
-    id는 1부터 10까지의 값을 가집니다. 만약 pathname의 길이가 20을 초과하거나 한 번에 10개보다 많은 table을 열게 되면 
-   -1을 반환합니다. table이 새로 생성된 경우에는 `void init_table(int table_id)` 함수를 이용하여 초기화 작업을 진행하고, 이미 존재하는 
-    table을 여는 경우에는 적절한 unique id를 반환합니다.
-
-
-2.  #### `int close_table(int table_id)`
-  
-     buffer안에 있는 table_id에 해당하는 frame에 대해 is_dirty 값이 true이면 file manager API를 이용해 disk에 써준 후 table을 닫습니다. 그리고 해당 frame의 정보들을 hash table에서 제거하지 않고 그대로 놔두었습니다. 왜냐하면 해당 table을 다시 여는 경우에 hit ratio가 급격히 떨어지는 상황을 고려했기 때문입니다.
 
     
 
