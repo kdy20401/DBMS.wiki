@@ -29,11 +29,11 @@ table은 고유한 id값을 유지해야합니다. 이를 위해 table id를 ind
 ==========================
 #### 1. write buffering
 
-page를 disk에 바로 쓸 필요 없이 buffer에 써줍니다.
+page를 disk에 바로 쓰지 않고 buffer에 써줍니다.
 
 #### 2. cash for reading
 
-page를 disk에서 읽어 올 필요 없이 buffer에서 읽어옵니다.
+page를 disk에서 읽어오지 않고 buffer에서 읽어옵니다.
 
 요청된 page가 buffer에 있는 경우를 hit이라고 합니다. 반면 buffer에 없으면 miss라고 합니다.
 따라서 buffer manager의 목적은 page를 읽거나 쓰는 요청이 들어왔을 때 miss를 줄이고 hit을 높이는 것입니다.
@@ -102,8 +102,8 @@ page에 대한 연산은 속도 향상을 위해 disk layer가 아닌 buffer lay
 
 
 ```c
-int init_db(int buf_num)
-int shutdown_db(void)
+int init_db(int buf_num);
+int shutdown_db(void);
 ```
 
 이 함수들은 buffer의 초기화와 삭제에 관한 함수입니다.
@@ -208,7 +208,7 @@ A 함수 내에서 변경되어 저장된 1번 page 정보가 write_page(1) 때�
 
 project가 진행됨에 따라 고려해야 할 것
 
-`close_table(char *pathname)`, `shutdown_db()` 호출 시 아직 사용 중인 (isPinned == true) frame이 있는 경우
+`close_table(char *pathname)`, `shutdown_db()` 호출 시 아직 사용 중인 (isPinned == true) frame이 있는 경우.
 
-`get_frame_from_lru_list()` 호출 시 frame들이 전부 사용 중이라 victim frame을 선택하지 못할 경우
+`get_frame_from_lru_list()` 호출 시 frame들이 전부 사용 중이라 victim frame을 선택하지 못할 경우.
 
