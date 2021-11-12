@@ -36,7 +36,7 @@ leaf page는 record가 저장되어 있는 page입니다. fixed-size record이�
 free page는 말 그대로 사용되고 있지 않은 page입니다. 만약 internal page나 leaf page가 필요하면 header page에 저장되어 있는 meta data를 통해 free page를 가져와 internal page나 leaf page로 사용하게 됩니다. 반대로 해당 page들이 필요없게 되면, free page로 저장하여 유지합니다. free page들은 linked list 형태로 data file에서 유지됩니다.
 
 # **Disk Space Management**
-dbms의 layered architecture에서 disk space management layer은 disk에 대한 요청을 처리해주는 layer입니다. disk에 대한 주요한 요청은 네 가지가 있습니다.
+dbms의 layered architecture에서 disk space management layer은 disk 관련 요청을 처리해주는 layer입니다. disk 관련 요청은 크게 네 가지가 있습니다.
 
 * allocate page
 * deallocate page
@@ -44,7 +44,7 @@ dbms의 layered architecture에서 disk space management layer은 disk에 대한
 * write page
 
 disk space management layer보다 상위에 있는 layer로 부터의 이 네 가지 요청은 file manager가 제공하는 API를 통해 이루어집니다.
-즉 file manager가 disk space management layer의 역할을 수행하고 있는 것입니다. disk에 대한 요청은 항상 file manager API를 통해 이루어지며, API는 다음과 같습니다.
+즉 file manager가 disk space management layer의 인터페이스인 것입니다. page에 대한 요청은 항상 file manager API를 통해 이루어지며, API는 다음과 같습니다.
 
 * `pagenum_t file_alloc_page()`
 * `void file_free_page(pagenum_t pagenum)`
