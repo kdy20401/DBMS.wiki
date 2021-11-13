@@ -20,7 +20,7 @@ open, write와 같은 system call을 통해 data file을 생성 및 수정합니
 * free page
 
 # **Page**
-page는 data file을 구성하는 단위이며, 크기는 4096MB로 고정되어있습니다. 모든 page의 크기가 동일하기 때문에, data file의 특정 page에 접근할때 필요한 offset을 지정하기 용이합니다.
+page는 data file을 구성하는 단위이며, 크기는 4096 byte로 고정되어있습니다. 모든 page의 크기가 동일하기 때문에, data file의 특정 page에 접근할때 필요한 offset을 지정하기 용이합니다.
 
 #### 1. header page
 header page는 data file의 meta data를 담고 있는 page입니다. (root page의 번호, free page의 번호 등등)
