@@ -16,7 +16,7 @@ transaction들의 conflict-serializable schedule을 제공하기 위해 Lock Man
 **Transaction**
 ===============
 
-project5에서는 기존의 DB operation API 중, 다음 두 함수에 대해 transaction 기능을 지원합니다.
+project5에서는 기존의 DB Record Operations 중, 다음 두 함수에 대해 transaction 기능을 지원합니다.
 1. ##### `int db_find(int table_id, int64_t key, char * ret_val, int trx_id)`
 2. ##### `int db_update(int table_id, int64_t key, char * values, int trx_id)`
 
@@ -60,7 +60,7 @@ trx_commit();
 **Buffer Manager with Transaction**
 ==================
 
-transaction 기능을 지원하는 DB operation 함수들을 구현하는 과정에서,
+transaction 기능을 지원하는 DB Record operation 함수들을 구현하는 과정에서,
 여러 transaction들이 동시에 buffer layer에 접근하는 상황이 일어납니다.   
 따라서 이러한 상황에서 일어날 수 있는 문제들을 방지하고자 다음을 제공합니다.
 
@@ -74,7 +74,7 @@ page latch는 여러 transaction들이 동시에 buffer의 동일한 page에 접
 왜냐하면 다음과 같은 상황들이 존재하기 때문입니다.
 
 1. 여러 transaction들이 동시에 buffer의 LRU list를 수정하는 경우
-2. 한 transaction이 frame에 접근하려고 하는 찰나에 해당 frame의 page가 다른 transaction 때문에 eviction 되는 경우 
+2. 한 transaction이 frame에 접근하려고 기다리고 있는데 해당 frame의 page가 다른 transaction 때문에 eviction 되는 경우 
 
 그래서 buffer 전체를 보호 해주는 buffer manager latch가 필요합니다.
 안전하게 page를 읽거나 쓰기 위해 buffer manager latch, page latch 순서로 latch를 잡아야 하며,   
@@ -97,9 +97,9 @@ page latch를 다시 잡을 필요 없이 page에 쓰고, 쓰는 작업이 종�
 왜냐하면, 이미 해당 함수를 호출 전 `buf_read_page_trx()` 함수 내에서 이미 LRU list를 수정했기 때문입니다.
 
  
-**Flow of DB Operation with Transaction**
+**DB Record Operation with Transaction**
 =================================
-변경된 buffer manager API와 더불어 transaction 기능이 추가된 DB operation의 흐름은 다음과 같습니다.
+변경된 buffer manager API와 더불어 transaction 기능이 추가된 DB Record operation의 흐름은 다음과 같습니다.
 
 1. `int db_find(int table_id, int64_t key, char * ret_val, int trx_id)`
 
